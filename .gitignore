@@ -4,3 +4,4 @@ out_report/
 product.json
 __pycache__/
 *.pyc
+/freesurfer_license.txt
