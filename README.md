@@ -119,7 +119,7 @@ The image contains FreeSurfer 7.4.1 and MNE-Python 1.12.1. A missing or unreadab
 ## Pipeline Position
 
 ```
-app-freesurfer-MEEG
+freesurfer-MEEG
       │
       └──→ source-space  (src.fif)
                   │
