@@ -193,21 +193,24 @@ if slices:
     plt.close(combined)
     add_image_to_product(product_items, 'Source space — middle slice', filepath=thumb_path)
 
-# == SAVE REPORT — interactive slider ==
+# == SAVE REPORT — source points on MRI slices ==
+# report.add_bem() cannot draw source points, so the report holds full
+# mne.viz.plot_bem(src=src) figures (white surface + sources) per orientation.
 report = mne.Report(title='Source Space Report')
-try:
-    report.add_bem(
-        subject=subject, subjects_dir=subjects_dir,
-        title='Source space on MRI (interactive)',
-        decim=4, width=512
-    )
-except Exception as e:
-    add_info_to_product(product_items, f"Could not add interactive view to report: {e}", "warning")
-    if os.path.isfile(os.path.join('out_figs', 'source_space_thumb.png')):
-        report.add_image(
-            os.path.join('out_figs', 'source_space_thumb.png'),
-            title='Source space'
+for orientation in ('coronal', 'axial', 'sagittal'):
+    try:
+        fig = mne.viz.plot_bem(
+            subject=subject, subjects_dir=subjects_dir,
+            brain_surfaces=_brain_surfaces, src=src,
+            orientation=orientation, show=False
         )
+        report.add_figure(fig, title=f'Source space on MRI ({orientation})',
+                          image_format='png')
+        plt.close(fig)
+    except Exception as e:
+        add_info_to_product(
+            product_items, f"Could not add source space figure ({orientation}) to report: {e}",
+            "warning")
 # A failed report must not cost us product.json: the real output is
 # already on disk by this point, and an unguarded failure here would
 # exit with a bare traceback and no diagnostics at all.

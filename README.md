@@ -16,7 +16,7 @@
 
 > **Computes a cortical surface source space from a FreeSurfer reconstruction with MNE-Python setup_source_space and outputs src.fif with a QC report.**
 
-Places candidate dipole sources on a FreeSurfer cortical surface (`white` by default) at the chosen spacing (e.g. `oct6`, 4098 sources per hemisphere) with `mne.setup_source_space`, optionally adding distance and patch information. The source space is written to `src.fif` and re-read with `mne.read_source_spaces` before the App reports success. The source points are then rendered on the MRI as a middle-slice thumbnail (`mne.viz.plot_bem`) and as an interactive slider in `report.html` (`mne.Report.add_bem`); the run messages and the thumbnail are also written to `product.json`. Use it to prepare the source space for an MEG/EEG forward model. It needs a FreeSurfer recon-all subject directory and a FreeSurfer license.
+Places candidate dipole sources on a FreeSurfer cortical surface (`white` by default) at the chosen spacing (e.g. `oct6`, 4098 sources per hemisphere) with `mne.setup_source_space`, optionally adding distance and patch information. The source space is written to `src.fif` and re-read with `mne.read_source_spaces` before the App reports success. The source points are then rendered on the MRI as a middle-slice thumbnail and, in `report.html`, as full coronal, axial and sagittal slice series with the white surface and the source points (`mne.viz.plot_bem(src=...)`); the run messages and the thumbnail are also written to `product.json`. Use it to prepare the source space for an MEG/EEG forward model. It needs a FreeSurfer recon-all subject directory and a FreeSurfer license.
 
 | | |
 |---|---|
@@ -40,7 +40,7 @@ Places candidate dipole sources on a FreeSurfer cortical surface (`white` by def
 |---|---|---|
 | `out_dir` | `raw` (tag `source_space`) | Surface source space (`src.fif`) for use by forward-model Apps. |
 | `out_figs` | `generic/image/png` | Coronal/axial/sagittal middle-slice thumbnail with the source points overlaid on the MRI (`source_space_thumb.png`). |
-| `out_report` | `report/html` | HTML QC report (`report.html`) with an interactive MRI slider. |
+| `out_report` | `report/html` | HTML QC report (`report.html`): source points on coronal, axial and sagittal MRI slices. |
 
 <details>
 <summary><b>Parameters</b> (5)</summary>
