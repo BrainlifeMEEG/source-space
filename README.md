@@ -20,7 +20,7 @@ Places candidate dipole sources on a FreeSurfer cortical surface (`white` by def
 
 | | |
 |---|---|
-| **Inputs** | `neuro/freesurfer` |
+| **Inputs** | `neuro/freesurfer` · `neuro/meg/fif` (BEM, optional) |
 | **Outputs** | `raw` (tag `source_space`) · `generic/image/png` · `report/html` |
 | **Container** | `brainlifemeeg/mne-freesurfer:1.12.1-7.4.1` |
 | **Resources** | 1 CPU · 40 GB memory · 4 h walltime |
@@ -32,6 +32,7 @@ Places candidate dipole sources on a FreeSurfer cortical surface (`white` by def
 | Input | Datatype | Required | Description |
 |---|---|---|---|
 | `output` | `neuro/freesurfer` | yes | FreeSurfer subject directory produced by recon-all (filled in automatically on brainlife.io). Its parent directory is used as `subjects_dir` and its name as `subject`, unless those are set. |
+| `fif` | `neuro/meg/fif` | no | BEM model or solution of the same subject (e.g. from make-bem). Used only for the figures: its surfaces are drawn with the source points, and the number of source points outside its inner skull is reported. |
 | `freesurfer` | `neuro/freesurfer` | no | The same directory, for local runs; takes precedence over `output` when both are set. |
 
 #### Outputs
@@ -40,7 +41,7 @@ Places candidate dipole sources on a FreeSurfer cortical surface (`white` by def
 |---|---|---|
 | `out_dir` | `raw` (tag `source_space`) | Surface source space (`src.fif`) for use by forward-model Apps. |
 | `out_figs` | `generic/image/png` | Coronal/axial/sagittal middle-slice thumbnail with the source points overlaid on the MRI (`source_space_thumb.png`). |
-| `out_report` | `report/html` | HTML QC report (`report.html`): source points on coronal, axial and sagittal MRI slices. |
+| `out_report` | `report/html` | HTML QC report (`report.html`): source points on coronal, axial and sagittal MRI slices, with the BEM surfaces of the `fif` input when given. |
 
 <details>
 <summary><b>Parameters</b> (5)</summary>
@@ -61,7 +62,7 @@ Places candidate dipole sources on a FreeSurfer cortical surface (`white` by def
 
 ### On brainlife.io
 
-Open the App at [doi.org/10.25663/brainlife.app.900](https://doi.org/10.25663/brainlife.app.900), choose the FreeSurfer reconstruction (`neuro/freesurfer`, config key `output`) from your project, set `spacing` and `add_dist` if needed, and press **Execute**. The source space is saved to your project as `raw` (tag `source_space`).
+Open the App at [doi.org/10.25663/brainlife.app.900](https://doi.org/10.25663/brainlife.app.900), choose the FreeSurfer reconstruction (`neuro/freesurfer`, config key `output`) from your project, optionally the BEM of the same subject (`fif`, to see it in the figures), set `spacing` and `add_dist` if needed, and press **Execute**. The source space is saved to your project as `raw` (tag `source_space`).
 
 ### Locally
 
@@ -97,6 +98,7 @@ You need [Singularity/Apptainer](https://apptainer.org/) (the App runs in `brain
 |---|---|---|---|
 | `output` | string | required (or `freesurfer`, or both `subjects_dir` and `subject`) | Path to the FreeSurfer subject directory; set by brainlife.io from the `neuro/freesurfer` input. |
 | `freesurfer` | string | none | Same as `output` for local runs; takes precedence over it when both are set. |
+| `fif` | string | none | BEM model or solution file (or a directory holding exactly one `.fif`), from the `neuro/meg/fif` input. Drawn in the figures only (its surfaces are written, in MRI coordinates, to a plotting copy of the subject); an unreadable file, or one not in MRI coordinates, stops the App. Without it, the figures show whatever BEM surfaces the FreeSurfer subject's `bem/` folder already holds. |
 | `subjects_dir` | string | derived from the input directory | Path to the FreeSurfer `SUBJECTS_DIR`: the parent of the input directory. Only needed to override that value. |
 | `subject` | string | derived from the input directory | FreeSurfer subject name: the name of the input directory. Only needed to override that value. |
 | `spacing` | string | `oct6` | Source density. `oct6` = 4098 sources/hemisphere (recommended), `oct5` = 1026, `oct4` = 258 (testing only), `ico5` = 10242 (high density), `all` = all vertices (~150k/hemisphere, very slow), or a number (e.g. `"10"`) for an approximate grid spacing in mm. Passed to `mne.setup_source_space(spacing=...)`. Blank uses `oct6`. |

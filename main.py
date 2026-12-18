@@ -30,12 +30,14 @@ from brainlife_utils import (
     add_info_to_product,
     add_image_to_product,
     create_product_json,
+    exit_with_error,
 )
 
 setup_matplotlib_backend()
 import matplotlib.pyplot as plt
 
 import mne
+from mne.io.constants import FIFF
 
 mne.set_log_level('WARNING')
 
@@ -79,6 +81,26 @@ if not os.path.isdir(os.path.join(subjects_dir, subject)):
     sys.exit(1)
 
 add_info_to_product(product_items, f"Subject: {subject}", "info")
+
+# == OPTIONAL BEM (only drawn in the figures) ==
+# A BEM model or solution (e.g. from make-bem) is not part of the source space; it
+# is read only to draw its surfaces with the source points, so the figures show the
+# head model the forward model will use. mne.viz.plot_bem reads surfaces from
+# <subject>/bem, so they are written (MRI coordinates, mm) to a plotting copy of the
+# subject with its own bem/ and links to mri/ and surf/.
+bem_file = config.get('fif') or None
+bem_surfs = None
+if bem_file:
+    if os.path.isdir(bem_file):
+        _c = [os.path.join(bem_file, f) for f in sorted(os.listdir(bem_file)) if f.endswith('.fif')]
+        if len(_c) != 1:
+            exit_with_error(product_items, f"FATAL: expected one .fif file in the BEM input "
+                            f"{bem_file}, found {len(_c)}.")
+        bem_file = _c[0]
+    try:
+        bem_surfs = mne.read_bem_surfaces(bem_file)
+    except Exception as e:
+        exit_with_error(product_items, f"FATAL: could not read the BEM input {bem_file}: {e}")
 
 # == PARAMETERS ==
 # spacing options:
@@ -148,6 +170,41 @@ except Exception as e:
     create_product_json(product_items)
     sys.exit(1)
 
+# == BEM SURFACES FOR THE FIGURES ==
+plot_subjects_dir = subjects_dir
+if bem_surfs is not None:
+    from mne.surface import _get_solids
+    _names = {FIFF.FIFFV_BEM_SURF_ID_BRAIN: 'inner_skull', FIFF.FIFFV_BEM_SURF_ID_SKULL: 'outer_skull',
+              FIFF.FIFFV_BEM_SURF_ID_HEAD: 'outer_skin'}
+    plot_subjects_dir = os.path.abspath('bem_plot_subjects')
+    _pdir = os.path.join(plot_subjects_dir, subject)
+    os.makedirs(os.path.join(_pdir, 'bem'), exist_ok=True)
+    for _d in ('mri', 'surf'):
+        _link = os.path.join(_pdir, _d)
+        if not os.path.lexists(_link):
+            os.symlink(os.path.join(subjects_dir, subject, _d), _link)
+    for _s in bem_surfs:
+        if _s['coord_frame'] != FIFF.FIFFV_COORD_MRI:
+            exit_with_error(product_items, "FATAL: the BEM input is not in MRI coordinates.")
+        mne.write_surface(os.path.join(_pdir, 'bem', f"{_names[_s['id']]}.surf"),
+                          _s['rr'] * 1000.0, _s['tris'], overwrite=True)
+    add_info_to_product(product_items, "BEM surfaces drawn from the BEM input: "
+                        + ", ".join(_names[_s['id']].replace('_', ' ') for _s in bem_surfs), "info")
+    # Check that the BEM belongs to this subject: every source point should lie
+    # inside its inner skull (the forward model drops those that do not).
+    _inner = [_s for _s in bem_surfs if _s['id'] == FIFF.FIFFV_BEM_SURF_ID_BRAIN][0]
+    _pts = np.concatenate([s['rr'][s['vertno']] for s in src])
+    _outside = int((np.abs(_get_solids(_inner['rr'][_inner['tris']], _pts) / (2 * np.pi) - 1)
+                    > 1e-5).sum())
+    add_info_to_product(
+        product_items,
+        f"{_outside} of {len(_pts)} source points lie outside the BEM inner skull"
+        + (" (is the BEM from the same FreeSurfer subject?)" if _outside else "."),
+        "warning" if _outside else "info")
+else:
+    add_info_to_product(product_items, "No BEM input: the figures show only BEM surfaces already "
+                        "in the FreeSurfer subject's bem/ folder, if any.", "info")
+
 # == QC FIGURE — middle slice from all 3 orientations with source points overlaid ==
 _brain_surfaces = "white"
 if not os.path.isfile(os.path.join(subjects_dir, subject, 'surf', 'lh.white')):
@@ -157,7 +214,7 @@ slices = {}
 for orientation in ('coronal', 'axial', 'sagittal'):
     try:
         fig = mne.viz.plot_bem(
-            subject=subject, subjects_dir=subjects_dir,
+            subject=subject, subjects_dir=plot_subjects_dir,
             brain_surfaces=_brain_surfaces,
             src=src,
             orientation=orientation, show=False
@@ -195,12 +252,12 @@ if slices:
 
 # == SAVE REPORT — source points on MRI slices ==
 # report.add_bem() cannot draw source points, so the report holds full
-# mne.viz.plot_bem(src=src) figures (white surface + sources) per orientation.
+# mne.viz.plot_bem(src=src) figures (BEM, white surface + sources) per orientation.
 report = mne.Report(title='Source Space Report')
 for orientation in ('coronal', 'axial', 'sagittal'):
     try:
         fig = mne.viz.plot_bem(
-            subject=subject, subjects_dir=subjects_dir,
+            subject=subject, subjects_dir=plot_subjects_dir,
             brain_surfaces=_brain_surfaces, src=src,
             orientation=orientation, show=False
         )

@@ -1,6 +1,7 @@
 {
     "freesurfer": "",
     "output": "",
+    "fif": "",
     "subjects_dir": null,
     "subject": null,
     "spacing": "oct6",
